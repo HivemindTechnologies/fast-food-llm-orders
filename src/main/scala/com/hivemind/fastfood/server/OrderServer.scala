@@ -21,17 +21,14 @@ import com.hivemind.fastfood.error.CouldNotParseOrder
 object OrderServer extends ZIOAppDefault {
   type Env = Client & AppConfig
 
-  private val app: Routes[Env, Response] = Routes(
+  private def createRoutes(ollamaClient: OllamaClient, createFastFoodPrompt: String => String, debug: Boolean): Routes[Env, Response] = Routes(
     Method.POST / "api" / "food" / "order" -> handler { (request: Request) =>
       val response = for {
-        config         <- ZIO.service[AppConfig]
         bodyString     <- request.body.asString.mapError((error: Throwable) => RequestError(error.getMessage))
         orderRequest   <- ZIO.fromEither(bodyString.fromJson[CreateOrderRequest]).mapError(RequestError(_))
         orderText       = orderRequest.orderText
-        debug           = config.debug
-        prompt          = config.fastFoodPrompt(orderText)
-        ollamaClient    = new OllamaClient(config.llmModel)
         _              <- printIfDebug(s"Sending prompt:\n$orderText", debug)
+        prompt          = createFastFoodPrompt(orderText)
         ollamaResponse <- ollamaClient.sendPrompt(prompt, debug)
         order          <- OrderJsonParser.parseOrder(ollamaResponse.responseString, debug)
         _              <- printIfDebug(s"Order received: $order", debug)
@@ -60,11 +57,13 @@ object OrderServer extends ZIOAppDefault {
 
   override def run =
     (for {
-      serverFiber <- Server.serve[Env](app).fork
-      _           <- Console.printLine("Server running on http://localhost:8080.")
-      _           <- Console.printLine("Press ENTER to shutdown...")
-      _           <- Console.readLine
-      _           <- serverFiber.interrupt
-      _           <- Console.printLine("Shutting down server, please wait...")
-    } yield ()).provide(Server.defaultWithPort(8080), AppConfig.live, Client.default)
+      config       <- ZIO.service[AppConfig]
+      ollamaClient <- ZIO.service[OllamaClient]
+      serverFiber  <- Server.serve[Env](createRoutes(ollamaClient, config.createFastFoodPrompt, config.debug)).fork
+      _            <- Console.printLine("Server running on http://localhost:8080.")
+      _            <- Console.printLine("Press ENTER to shutdown...")
+      _            <- Console.readLine
+      _            <- serverFiber.interrupt
+      _            <- Console.printLine("Shutting down server, please wait...")
+    } yield ()).provide(Server.defaultWithPort(8080), AppConfig.live, OllamaClient.live, Client.default)
 }

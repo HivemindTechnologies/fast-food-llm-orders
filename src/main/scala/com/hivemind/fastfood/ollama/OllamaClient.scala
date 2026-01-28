@@ -86,7 +86,7 @@ class OllamaClient(ollamaModelName: String) {
 object OllamaClient {
   def live: URLayer[AppConfig, OllamaClient] = ZLayer {
     for {
-      testConfig <- ZIO.service[AppConfig]
-    } yield new OllamaClient(testConfig.llmModel)
+      config <- ZIO.service[AppConfig]
+    } yield new OllamaClient(config.llmModel)
   }
 }

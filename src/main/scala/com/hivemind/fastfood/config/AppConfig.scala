@@ -9,7 +9,7 @@ import zio.{ULayer, ZLayer}
 import scala.util.Try
 
 case class AppConfig(llmModel: String, debug: Boolean) {
-  def fastFoodPrompt(prompt: String): String = {
+  def createFastFoodPrompt(prompt: String): String = {
     val fastFoodAgentPrompt = AppConfig.fastFoodAgentPrompt()
     s"$fastFoodAgentPrompt$prompt"
   }
@@ -70,6 +70,10 @@ object AppConfig {
     prompt.stripMargin.replaceAll("\n", "\\\\n").replaceAll("\"", "\\\\\"")
   }
 
-  val live: ULayer[AppConfig] = ZLayer.succeed(AppConfig(llmModel = llmModelFromEnv, debug = debugFromEnv))
-  val testConfig: AppConfig   = AppConfig(llmModel = testModel, debug = true)
+  private val productionConfig: AppConfig =
+    AppConfig(llmModel = llmModelFromEnv, debug = debugFromEnv)
+  val live: ULayer[AppConfig]             = ZLayer.succeed(productionConfig)
+
+  private val testConfig: AppConfig = AppConfig(llmModel = testModel, debug = true)
+  val testLayer: ULayer[AppConfig]  = ZLayer.succeed(testConfig)
 }

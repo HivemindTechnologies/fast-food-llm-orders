@@ -12,19 +12,18 @@ import zio.json.EncoderOps
 object ExamplePrompt extends ZIOAppDefault {
   private val sampleOrderPrompt = "I'd like two cheeseburgers, and one pizza. For drink I'd like one ice tea and 2 cokes."
 
-  private val runApp: ZIO[Client & AppConfig, Exception, Unit] =
+  private val runApp: ZIO[Client & AppConfig & OllamaClient, Exception, Unit] =
     for {
       config         <- ZIO.service[AppConfig]
+      ollamaClient   <- ZIO.service[OllamaClient]
       debug           = config.debug
-      prompt          = config.fastFoodPrompt(sampleOrderPrompt)
+      prompt          = config.createFastFoodPrompt(sampleOrderPrompt)
       _              <- printIfDebug(s"Sending prompt: $sampleOrderPrompt", debug)
-      ollamaClient    = new OllamaClient(config.llmModel)
       ollamaResponse <- ollamaClient
                           .sendPrompt(prompt)
       order          <- OrderJsonParser.parseOrder(ollamaResponse.responseString, debug)
       _              <- printIfDebug(s"Order received: ${order.items}", debug)
     } yield ()
 
-  val testConfigLayer: ZLayer[Any, Exception, AppConfig] = ZLayer.succeed(AppConfig.testConfig)
-  override def run: ZIO[ZIOAppArgs & Scope, Any, Any]    = runApp.provide(testConfigLayer, Client.default)
+  override def run: ZIO[ZIOAppArgs & Scope, Any, Any] = runApp.provide(AppConfig.testLayer, OllamaClient.live, Client.default)
 }
