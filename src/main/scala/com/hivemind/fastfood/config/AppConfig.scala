@@ -27,9 +27,12 @@ object AppConfig {
   }
 
   private def debugFromEnv: Boolean = {
-    val maybeDebug      = dotEnvOption.map(dotenv => dotenv.get("DEBUG"))
-    val stringToBoolean = (str: String) => Try(str.toBoolean).toOption.getOrElse(false)
-    maybeDebug
+    val maybeDebugString = dotEnvOption.map(dotenv => dotenv.get("DEBUG"))
+
+    def stringToBoolean(str: String): Boolean =
+      Try(str.toBoolean).toOption.getOrElse(false)
+
+    maybeDebugString
       .map(_.trim)
       .filter(_.nonEmpty)
       .map(stringToBoolean)
@@ -51,10 +54,12 @@ object AppConfig {
 
   private def fastFoodAgentPrompt(): String = {
     val prompt =
-      """You are an agent that translates between natural language into orders in the menu.
+      """You are an agent that translates between natural language into orders
+      | containing items from the menu and their quantity.
       | The menu contains the following items:
 """ + descriptionsOfMenuItems + """
-      |For each request in natural language, you need to specify an order, that consists of a list of items in json format.
+      |For each request in natural language, you need to specify an order,
+      | that consists of a list of items in json format.
       |Each item in the list should have the following fields:
       |  - "item": number, the menu item number, the code of the menu item in the menu.
       |  - "quantity": number, the number of items of this type.
